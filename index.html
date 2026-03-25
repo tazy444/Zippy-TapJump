@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ZIPPY – Tazy Games</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Fredoka+One&family=Playfair+Display:wght@700&display=swap');
+
+- { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+body {
+overflow: hidden; width: 100vw; height: 100dvh;
+display: flex; align-items: center; justify-content: center;
+background: #000; touch-action: none;
+}
+
+#gameWrapper {
+position: relative; width: 100%; max-width: 430px;
+height: 100dvh; overflow: hidden;
+}
+
+canvas { display: block; width: 100%; height: 100%; }
+
+/* ── HUD ── */
+#hud {
+position: absolute; top: 0; left: 0; right: 0;
+display: flex; justify-content: space-between; align-items: center;
+padding: 14px 18px; pointer-events: none; z-index: 10;
+}
+#scoreDisplay { font-size: 2rem; font-weight: 900; letter-spacing: 2px; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+#livesDisplay { font-size: 1.5rem; letter-spacing: 3px; }
+
+/* ── Theme Switcher ── */
+#themeSwitcher {
+position: absolute; bottom: 0; left: 0; right: 0;
+display: flex; justify-content: center; gap: 10px;
+padding: 10px 10px 20px; z-index: 20;
+}
+.themeBtn {
+border: none; border-radius: 50px; padding: 8px 14px;
+font-size: .75rem; font-weight: 700; cursor: pointer; opacity: .7;
+transition: opacity .2s, transform .15s; letter-spacing: .5px; text-transform: uppercase;
+}
+.themeBtn.active { opacity: 1; transform: scale(1.12); }
+
+/* ── Overlays ── */
+.overlay {
+position: absolute; inset: 0;
+display: flex; flex-direction: column; align-items: center; justify-content: center;
+gap: 18px; z-index: 30; transition: opacity .3s;
+}
+.overlay.hidden { opacity: 0; pointer-events: none; }
+.bigTitle { font-size: 3.2rem; font-weight: 900; letter-spacing: 4px; text-align: center; line-height: 1.1; }
+.subText  { font-size: 1rem; opacity: .8; text-align: center; max-width: 260px; line-height: 1.5; }
+.actionBtn {
+border: none; border-radius: 50px; padding: 16px 44px;
+font-size: 1.2rem; font-weight: 800; cursor: pointer;
+letter-spacing: 2px; text-transform: uppercase;
+transition: transform .15s, box-shadow .15s; margin-top: 8px;
+}
+.actionBtn:active { transform: scale(.95); }
+#bestScore  { font-size: .85rem; opacity: .6; margin-top: -8px; }
+#finalScore { font-size: 2rem; font-weight: 900; }
+
+/* ══ SPLASH ══ */
+#splashScreen {
+position: absolute; inset: 0;
+display: flex; flex-direction: column; align-items: center; justify-content: center;
+background: #050510; z-index: 50; gap: 0;
+transition: opacity .65s ease;
+}
+#splashScreen.hidden { opacity: 0; pointer-events: none; }
+
+#splashLogo {
+display: flex; flex-direction: column; align-items: center; gap: 4px;
+opacity: 0; animation: sFadeUp .7s ease .3s forwards;
+}
+#tazyCrown  { font-size: 2.6rem; line-height: 1; margin-bottom: 4px; }
+#tazyName   {
+font-family: ‘Orbitron’, monospace; font-size: 1.7rem; font-weight: 900;
+letter-spacing: 10px; color: #fff; text-transform: uppercase;
+}
+#tazyTagline {
+font-family: ‘Orbitron’, monospace; font-size: .55rem;
+letter-spacing: 6px; color: rgba(255,255,255,.3); text-transform: uppercase; margin-top: 2px;
+}
+
+#splashLine {
+width: 0; height: 1px; margin: 24px 0 20px;
+background: linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);
+opacity: 0; animation: sLine .55s ease 1s forwards;
+}
+
+#splashGame {
+display: flex; flex-direction: column; align-items: center; gap: 6px;
+opacity: 0; animation: sFadeUp .7s ease 1.25s forwards;
+}
+#splashGameName {
+font-family: ‘Fredoka One’, cursive; font-size: 6rem; font-weight: 900;
+letter-spacing: 12px; line-height: 1;
+background: linear-gradient(135deg, #00cfff 0%, #b0f8ff 50%, #00cfff 100%);
+-webkit-background-clip: text; -webkit-text-fill-color: transparent;
+background-clip: text;
+filter: drop-shadow(0 0 22px #00cfff99);
+}
+#splashGameSub {
+font-family: ‘Fredoka One’, cursive; font-size: .9rem;
+letter-spacing: 5px; color: rgba(125,249,255,.45); text-transform: uppercase;
+}
+
+#splashTap {
+position: absolute; bottom: 55px;
+font-family: ‘Orbitron’, monospace; font-size: .68rem;
+letter-spacing: 4px; color: rgba(255,255,255,.35); text-transform: uppercase;
+opacity: 0; animation: sFadeUp .5s ease 2.1s forwards, blink 1.6s ease 2.6s infinite;
+}
+
+@keyframes sFadeUp  { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+@keyframes sLine    { from{opacity:0;width:0} to{opacity:1;width:150px} }
+@keyframes blink    { 0%,100%{opacity:.35} 50%{opacity:.8} }
+
+/* ── Ready Banner ── */
+#readyBanner {
+position: absolute; inset: 0;
+display: flex; flex-direction: column; align-items: center; justify-content: center;
+gap: 12px; z-index: 25; pointer-events: none;
+opacity: 0; transition: opacity .3s;
+}
+#readyBanner.visible { opacity: 1; }
+#readyTitle { font-size: 2.4rem; font-weight: 900; letter-spacing: 6px; text-transform: uppercase; }
+#readyHint  { font-size: .95rem; letter-spacing: 2px; opacity: .75; animation: blink 1.2s ease infinite; }
+</style>
+
+</head>
+<body>
+<div id="gameWrapper">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+
+  <div id="hud">
+    <div id="scoreDisplay">0</div>
+    <div id="livesDisplay">♥♥♥</div>
+  </div>
+
+  <!-- Theme switcher -->
+
+  <div id="themeSwitcher">
+    <button class="themeBtn active" data-theme="ocean"   style="background:#0af;color:#003">🌊 Ocean</button>
+    <button class="themeBtn"        data-theme="jungle"  style="background:#4c9a2a;color:#fff">🌿 Jungle</button>
+    <button class="themeBtn"        data-theme="retro"   style="background:#f0f;color:#000">👾 Retro</button>
+    <button class="themeBtn"        data-theme="minimal" style="background:#f5f5f5;color:#333">◻ Minimal</button>
+  </div>
+
+  <!-- SPLASH -->
+
+  <div id="splashScreen">
+    <div id="splashLogo">
+      <div id="tazyCrown">👑</div>
+      <div id="tazyName">TAZY</div>
+      <div id="tazyTagline">Games</div>
+    </div>
+    <div id="splashLine"></div>
+    <div id="splashGame">
+      <div id="splashGameName">ZIPPY</div>
+      <div id="splashGameSub">Dodge · Fly · Survive</div>
+    </div>
+    <div id="splashTap">Tap to continue</div>
+  </div>
+
+  <!-- Start screen -->
+
+  <div class="overlay hidden" id="startScreen">
+    <div class="bigTitle" id="startTitle">ZIPPY</div>
+    <div class="subText">Dodge the pipes. You have 3 lives. Good luck!</div>
+    <button class="actionBtn" onclick="startGame()">PLAY</button>
+  </div>
+
+  <!-- Ready banner -->
+
+  <div id="readyBanner">
+    <div id="readyTitle"></div>
+    <div id="readyHint">TAP TO FLY!</div>
+  </div>
+
+  <!-- Game Over screen -->
+
+  <div class="overlay hidden" id="overScreen">
+    <div class="bigTitle">GAME<br>OVER</div>
+    <div id="finalScore">Score: 0</div>
+    <div id="bestScore">Best: 0</div>
+    <button class="actionBtn" onclick="startGame()">RETRY</button>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+//  THEMES
+// ════════════════════════════════════════
+const THEMES = {
+  ocean:{
+    name:'Ocean',font:"'Fredoka One',cursive",
+    bg:['#0a1628','#0d2444','#0a3d6b'],
+    playerColor:'#FFD700',playerStroke:'#FF8C00',
+    pipeTop:'#006994',pipeMid:'#0099cc',pipeGlow:'#00cfff',pipeAccent:'#40e0d0',
+    groundColor:'#003355',groundLine:'#0077aa',
+    particleColor:'#00cfff',hudColor:'#7df9ff',scoreColor:'#7df9ff',
+    btnBg:'#0af',btnColor:'#003',
+    overlayBg:'rgba(5,20,50,.88)',titleColor:'#7df9ff',subColor:'#aee',bgObjects:'bubbles',
+  },
+  jungle:{
+    name:'Jungle',font:"'Fredoka One',cursive",
+    bg:['#0d1a05','#1a3a0a','#2d5a10'],
+    playerColor:'#FFD700',playerStroke:'#cc8800',
+    pipeTop:'#1a5e1a',pipeMid:'#2e8b2e',pipeGlow:'#7fff00',pipeAccent:'#90ee90',
+    groundColor:'#1a3a0a',groundLine:'#4caf50',
+    particleColor:'#7fff00',hudColor:'#b8ff6e',scoreColor:'#b8ff6e',
+    btnBg:'#4c9a2a',btnColor:'#fff',
+    overlayBg:'rgba(5,18,0,.9)',titleColor:'#b8ff6e',subColor:'#cfc',bgObjects:'leaves',
+  },
+  retro:{
+    name:'Retro',font:"'Orbitron',monospace",
+    bg:['#0a000a','#1a001a','#0a000a'],
+    playerColor:'#ff00ff',playerStroke:'#ff88ff',
+    pipeTop:'#8800aa',pipeMid:'#cc00ff',pipeGlow:'#ff00ff',pipeAccent:'#ff88ff',
+    groundColor:'#1a001a',groundLine:'#ff00ff',
+    particleColor:'#ff00ff',hudColor:'#ff00ff',scoreColor:'#ff0',
+    btnBg:'#f0f',btnColor:'#000',
+    overlayBg:'rgba(10,0,10,.92)',titleColor:'#ff0',subColor:'#f0f',bgObjects:'stars',
+  },
+  minimal:{
+    name:'Minimal',font:"'Playfair Display',serif",
+    bg:['#f7f7f5','#eeede8','#f7f7f5'],
+    playerColor:'#222',playerStroke:'#555',
+    pipeTop:'#bbb',pipeMid:'#999',pipeGlow:'#555',pipeAccent:'#666',
+    groundColor:'#e0deda',groundLine:'#999',
+    particleColor:'#555',hudColor:'#333',scoreColor:'#111',
+    btnBg:'#222',btnColor:'#fff',
+    overlayBg:'rgba(247,247,245,.93)',titleColor:'#111',subColor:'#666',bgObjects:'none',
+  }
+};
+
+// ════════════════════════════════════════
+//  GLOBALS
+// ════════════════════════════════════════
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+const wrapper=document.getElementById('gameWrapper');
+
+let W,H;
+let currentTheme='ocean', theme=THEMES['ocean'];
+// 'splash' | 'idle' | 'ready' | 'playing' | 'dead'
+let gameState='splash';
+
+let bird,pipes,particles,bgObjects;
+let score,lives,bestScore=0;
+let frame=0,lastTime=0,animId;
+
+function resize(){
+  W=wrapper.clientWidth; H=wrapper.clientHeight;
+  canvas.width=W; canvas.height=H;
+}
+
+// ════════════════════════════════════════
+//  SPLASH
+// ════════════════════════════════════════
+const splashEl=document.getElementById('splashScreen');
+let splashDone=false;
+
+function dismissSplash(){
+  if(splashDone)return;
+  splashDone=true;
+  splashEl.style.opacity='0';
+  setTimeout(()=>{
+    splashEl.classList.add('hidden');
+    gameState='idle';
+    show('startScreen');
+    applyThemeUI();
+    startIdleLoop();
+  },680);
+}
+
+// Auto-dismiss after 2.9s OR on tap
+setTimeout(dismissSplash,2900);
+splashEl.addEventListener('touchstart',e=>{e.preventDefault();dismissSplash();},{passive:false});
+splashEl.addEventListener('mousedown',dismissSplash);
+
+// ════════════════════════════════════════
+//  BIRD
+// ════════════════════════════════════════
+function createBird(){
+  return{
+    x:W*0.22, y:H*0.42,
+    r:Math.min(W,H)*0.038,
+    vy:0,
+    gravity:H*0.0016,
+    jumpForce:-H*0.022,
+    angle:0,
+    flashTimer:0, invincible:0,
+  };
+}
+
+// ════════════════════════════════════════
+//  PIPES / PARTICLES / BG
+// ════════════════════════════════════════
+function createPipe(){
+  const pw=W*0.14, gap=H*0.28;
+  const topH=H*0.12+Math.random()*(H*0.5);
+  return{x:W+pw,topH,gap,w:pw,passed:false};
+}
+
+function spawnParticles(x,y,color,n=10){
+  for(let i=0;i<n;i++){
+    const a=(Math.PI*2*i)/n+Math.random()*.5;
+    const s=1.5+Math.random()*3;
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2,life:1,decay:.025+Math.random()*.02,r:3+Math.random()*4,color});
+  }
+}
+
+function createBgObjects(){
+  bgObjects=[];
+  const type=theme.bgObjects;
+  const count=type==='stars'?80:type==='bubbles'?18:type==='leaves'?14:0;
+  for(let i=0;i<count;i++){
+    bgObjects.push({
+      x:Math.random()*W, y:Math.random()*H,
+      r:Math.random()*(type==='stars'?1.5:8)+1,
+      speed:.2+Math.random()*.5,
+      alpha:.3+Math.random()*.6,
+      phase:Math.random()*Math.PI*2,
+      type,
+    });
+  }
+}
+
+// ════════════════════════════════════════
+//  GAME START
+// ════════════════════════════════════════
+function startGame(){
+  hide('startScreen'); hide('overScreen');
+  score=0; lives=3; frame=0;
+  bird=createBird(); pipes=[]; particles=[];
+  createBgObjects(); updateHUD(); applyThemeUI();
+
+  gameState='ready';
+  showReadyBanner();
+
+  if(animId)cancelAnimationFrame(animId);
+  lastTime=performance.now();
+  animId=requestAnimationFrame(loop);
+}
+
+function showReadyBanner(){
+  const b=document.getElementById('readyBanner');
+  const t=document.getElementById('readyTitle');
+  t.textContent='ZIPPY';
+  t.style.color=theme.titleColor; t.style.fontFamily=theme.font;
+  document.getElementById('readyHint').style.color=theme.subColor;
+  document.getElementById('readyHint').style.fontFamily=theme.font;
+  b.classList.add('visible');
+}
+function hideReadyBanner(){document.getElementById('readyBanner').classList.remove('visible');}
+
+function gameOver(){
+  gameState='dead';
+  spawnParticles(bird.x,bird.y,theme.particleColor,20);
+  if(score>bestScore)bestScore=score;
+  setTimeout(()=>{
+    document.getElementById('finalScore').textContent='Score: '+score;
+    document.getElementById('bestScore').textContent='Best: '+bestScore;
+    show('overScreen'); applyThemeUI();
+  },900);
+}
+
+// ════════════════════════════════════════
+//  MAIN LOOP
+// ════════════════════════════════════════
+function loop(ts){
+  const dt=Math.min((ts-lastTime)/16.67,3);
+  lastTime=ts;
+  update(dt,ts);
+  draw(ts);
+  animId=requestAnimationFrame(loop);
+}
+
+function update(dt,ts){
+  // Particles update always
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=.12*dt;
+    p.life-=p.decay*dt;
+    if(p.life<=0)particles.splice(i,1);
+  }
+  // BG drift always
+  for(const o of bgObjects){
+    o.y-=o.speed*dt*.4; o.phase+=.02*dt;
+    if(o.y<-20){o.y=H+10;o.x=Math.random()*W;}
+  }
+
+  if(gameState==='ready'){
+    // Gentle bob in place — no gravity
+    bird.y=H*0.42+Math.sin(ts*.003)*H*.018;
+    bird.angle=0;
+    return;
+  }
+  if(gameState!=='playing')return;
+
+  frame++;
+  bird.vy+=bird.gravity*dt;
+  bird.y+=bird.vy*dt;
+  bird.angle=Math.atan2(bird.vy,8)*.9;
+  if(bird.invincible>0)bird.invincible-=dt;
+  if(bird.flashTimer>0)bird.flashTimer-=dt;
+
+  const pipeInterval=Math.max(90,130-score*1.5);
+  if(frame%Math.round(pipeInterval)===0)pipes.push(createPipe());
+
+  const speed=(2.8+score*.08)*dt;
+  for(let i=pipes.length-1;i>=0;i--){
+    const p=pipes[i];
+    p.x-=speed;
+    if(p.x+p.w<0){pipes.splice(i,1);continue;}
+    if(!p.passed&&p.x+p.w<bird.x){
+      p.passed=true; score++;
+      updateHUD(); spawnParticles(bird.x,bird.y,theme.particleColor,6);
+    }
+    if(bird.invincible<=0){
+      const bx=bird.x,by=bird.y,br=bird.r*.78;
+      if(bx+br>p.x&&bx-br<p.x+p.w){
+        if(by-br<p.topH||by+br>p.topH+p.gap)hit();
+      }
+    }
+  }
+
+  if(bird.y+bird.r>H-H*.04){bird.y=H-H*.04-bird.r;if(bird.invincible<=0)hit();}
+  if(bird.y-bird.r<0){bird.y=bird.r;bird.vy=0;}
+}
+
+function hit(){
+  lives--; bird.invincible=80; bird.flashTimer=80;
+  bird.vy=bird.jumpForce*.6;
+  spawnParticles(bird.x,bird.y,'#ff4444',8);
+  updateHUD(); if(lives<=0)gameOver();
+}
+
+// ════════════════════════════════════════
+//  DRAW
+// ════════════════════════════════════════
+function draw(ts){
+  ctx.clearRect(0,0,W,H);
+  drawBackground();
+  if(gameState==='idle'){
+    // Pretty pulsing orbs on menu
+    const t2=(ts||0)*.001;
+    ctx.save();
+    for(let i=0;i<6;i++){
+      ctx.globalAlpha=.07;
+      ctx.fillStyle=theme.pipeGlow;
+      ctx.beginPath();
+      ctx.arc(W*(.1+i*.15),H*.5+Math.sin(t2+i*1.2)*H*.15,30+i*12,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+  drawBgObjects();
+  drawPipes();
+  drawGround();
+  drawParticles();
+  if(bird)drawBird();
+}
+
+function drawBackground(){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,theme.bg[0]);g.addColorStop(.5,theme.bg[1]);g.addColorStop(1,theme.bg[2]);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+}
+
+function drawBgObjects(){
+  for(const o of bgObjects){
+    ctx.save();ctx.globalAlpha=o.alpha;
+    if(o.type==='stars'){
+      ctx.fillStyle='#fff';ctx.shadowColor='#fff';ctx.shadowBlur=4;
+      ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();
+    }else if(o.type==='bubbles'){
+      ctx.strokeStyle='rgba(150,230,255,.6)';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(o.x+Math.sin(o.phase)*4,o.y,o.r,0,Math.PI*2);ctx.stroke();
+    }else if(o.type==='leaves'){
+      ctx.fillStyle=['#2d8a2d','#3aaf3a','#57c557','#80d980'][Math.floor(o.r*2)%4];
+      ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.phase);
+      ctx.beginPath();ctx.ellipse(0,0,o.r*1.6,o.r*.8,0,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+}
+
+function drawPipes(){
+  for(const p of pipes){
+    ctx.shadowColor=theme.pipeGlow;ctx.shadowBlur=14;
+    drawPipeRect(p.x,0,p.w,p.topH,true);
+    const by=p.topH+p.gap;
+    drawPipeRect(p.x,by,p.w,H-by,false);
+    ctx.shadowBlur=0;
+  }
+}
+
+function drawPipeRect(x,y,w,h,isTop){
+  const capH=Math.min(22,h*.12),capW=w*1.14,capX=x-(capW-w)/2;
+  const g=ctx.createLinearGradient(x,0,x+w,0);
+  g.addColorStop(0,theme.pipeTop);g.addColorStop(.4,theme.pipeMid);
+  g.addColorStop(.75,theme.pipeTop);g.addColorStop(1,darken(theme.pipeTop,30));
+  ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
+  ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(x+w*.18,y,w*.18,h);
+  ctx.fillStyle=theme.pipeMid;
+  if(isTop){
+    ctx.beginPath();ctx.roundRect(capX,h-capH,capW,capH,[0,0,6,6]);ctx.fill();
+    ctx.fillStyle=theme.pipeAccent;ctx.fillRect(capX,h-capH,capW,3);
+  }else{
+    ctx.beginPath();ctx.roundRect(capX,y,capW,capH,[6,6,0,0]);ctx.fill();
+    ctx.fillStyle=theme.pipeAccent;ctx.fillRect(capX,y+capH-3,capW,3);
+  }
+}
+
+function drawGround(){
+  const gh=H*.04;
+  ctx.fillStyle=theme.groundColor;ctx.fillRect(0,H-gh,W,gh);
+  ctx.fillStyle=theme.groundLine;ctx.fillRect(0,H-gh,W,2);
+}
+
+function drawBird(){
+  if(bird.flashTimer>0&&Math.floor(bird.flashTimer/5)%2===0)return;
+  ctx.save();
+  ctx.translate(bird.x,bird.y);ctx.rotate(bird.angle);
+  const r=bird.r;
+  ctx.shadowColor=theme.playerStroke;ctx.shadowBlur=16;
+
+  if(theme.name==='Minimal'){
+    ctx.fillStyle=theme.playerColor;
+    ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=theme.playerStroke;ctx.lineWidth=2;ctx.stroke();
+  }else if(theme.name==='Retro'){
+    ctx.fillStyle=theme.playerColor;
+    ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(0,r);ctx.lineTo(-r,0);ctx.closePath();ctx.fill();
+    ctx.strokeStyle=theme.playerStroke;ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#ff0';ctx.beginPath();ctx.arc(r*.3,-r*.2,r*.18,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#000';ctx.beginPath();ctx.arc(r*.35,-r*.2,r*.09,0,Math.PI*2);ctx.fill();
+  }else{
+    ctx.fillStyle=theme.playerColor;
+    ctx.beginPath();ctx.ellipse(0,0,r*1.1,r,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=darken(theme.playerColor,20);
+    ctx.beginPath();ctx.ellipse(-r*.2,r*.3,r*.6,r*.35,-.4,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(r*.45,-r*.15,r*.28,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#222';ctx.beginPath();ctx.arc(r*.52,-r*.15,r*.14,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#FF8C00';
+    ctx.beginPath();ctx.moveTo(r*.9,0);ctx.lineTo(r*1.35,r*.08);ctx.lineTo(r*.9,r*.22);ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawParticles(){
+  for(const p of particles){
+    ctx.save();ctx.globalAlpha=p.life;
+    ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=6;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.life,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════
+function darken(hex,amt){
+  const c=parseInt(hex.replace('#',''),16);
+  return `rgb(${Math.max(0,(c>>16)-amt)},${Math.max(0,((c>>8)&0xff)-amt)},${Math.max(0,(c&0xff)-amt)})`;
+}
+
+function updateHUD(){
+  document.getElementById('scoreDisplay').textContent=score??0;
+  document.getElementById('livesDisplay').textContent=['♥','♥','♥'].map((s,i)=>i<(lives??3)?s:'♡').join('');
+  document.getElementById('scoreDisplay').style.color=theme.scoreColor;
+  document.getElementById('livesDisplay').style.color=theme.hudColor;
+}
+
+function applyThemeUI(){
+  document.body.style.background=theme.bg[0];
+  ['startScreen','overScreen'].forEach(id=>{
+    const el=document.getElementById(id);if(!el)return;
+    el.style.background=theme.overlayBg;el.style.fontFamily=theme.font;
+    el.querySelectorAll('.bigTitle,#startTitle').forEach(e=>{e.style.color=theme.titleColor;e.style.fontFamily=theme.font;});
+    el.querySelectorAll('.subText').forEach(e=>e.style.color=theme.subColor);
+    el.querySelectorAll('.actionBtn').forEach(e=>{
+      e.style.background=theme.btnBg;e.style.color=theme.btnColor;
+      e.style.fontFamily=theme.font;e.style.boxShadow=`0 4px 20px ${theme.pipeGlow}55`;
+    });
+    el.querySelectorAll('#finalScore,#bestScore').forEach(e=>{e.style.color=theme.titleColor;e.style.fontFamily=theme.font;});
+  });
+  document.getElementById('scoreDisplay').style.fontFamily=theme.font;
+  document.getElementById('livesDisplay').style.fontFamily=theme.font;
+}
+
+function show(id){document.getElementById(id).classList.remove('hidden');}
+function hide(id){document.getElementById(id).classList.add('hidden');}
+
+// ════════════════════════════════════════
+//  INPUT
+// ════════════════════════════════════════
+function flap(){
+  if(gameState==='ready'){
+    gameState='playing';
+    hideReadyBanner();
+    bird.vy=bird.jumpForce;
+    spawnParticles(bird.x-bird.r,bird.y,theme.particleColor,4);
+    return;
+  }
+  if(gameState!=='playing')return;
+  bird.vy=bird.jumpForce;
+  spawnParticles(bird.x-bird.r,bird.y,theme.particleColor,4);
+}
+
+document.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();flap();}});
+canvas.addEventListener('touchstart',e=>{e.preventDefault();flap();},{passive:false});
+canvas.addEventListener('mousedown',()=>flap());
+
+// ════════════════════════════════════════
+//  THEME SWITCHER
+// ════════════════════════════════════════
+document.querySelectorAll('.themeBtn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    currentTheme=btn.dataset.theme; theme=THEMES[currentTheme];
+    document.querySelectorAll('.themeBtn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    createBgObjects(); applyThemeUI(); updateHUD();
+  });
+});
+
+// ════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════
+window.addEventListener('resize',()=>{resize();createBgObjects();});
+resize(); applyThemeUI(); updateHUD();
+
+// Idle background loop (started after splash dismissed)
+function startIdleLoop(){
+  function idleLoop(ts){
+    if(gameState!=='idle')return;
+    draw(ts);
+    requestAnimationFrame(idleLoop);
+  }
+  requestAnimationFrame(idleLoop);
+}
+</script>
+
+</body>
+</html>
